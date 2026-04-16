@@ -17,7 +17,15 @@ const openai = new OpenAI({
 
 app.post('/translate', async (req, res) => {
     const { text, language } = req.body;
-    const messages = [{
+    
+    if (!text || !language) {
+        return res.status(400).json({ error: "Missing text or language in request body." });
+    }
+    res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+    res.setHeader('Transfer-Encoding', 'chunked');
+    res.flushHeaders();
+    try {
+        const messages = [{
         role: "system",
         content: `
                 Your job is to translate the user's text into the selected target language.
@@ -34,21 +42,25 @@ app.post('/translate', async (req, res) => {
                 User: "How are you?" (target language: French)
                 Assistant: "Comment ça va?"
                 `
-    }]
-    messages.push({
+    },
+    {
         role: "user",
         content: `Translate this text into ${language}: "${text}"`
-    })
-    if (!text || !language) {
-        return res.status(400).json({ error: "Missing text or language in request body." });
     }
-    try {
-        const response = await openai.chat.completions.create({
+]
+        const stream = await openai.chat.completions.create({
         model: process.env.API_MODEL,
-        messages
+        messages, 
+        stream: true
     })
-    const translation = response.choices[0].message.content;
-    res.json({ translation });
+    for await (const chunk of stream){
+        const translation = chunk.choices[0]?.delta?.content;
+        if (translation) {
+            res.write(translation);
+        }
+    }
+    res.end();
+   
     } catch (error) {
         console.error("Translation error:", error);
         return res.status(500).json({ error: "Failed to translate text." });

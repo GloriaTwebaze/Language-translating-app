@@ -13,9 +13,9 @@ export default function App() {
 
   async function handleSubmit(e) {
     e.preventDefault();
-     if (!text.trim()) return alert("Enter text to translate");
+    if (!text.trim()) return alert("Enter text to translate");
+    setLoading(true);
 
-  setLoading(true);
     try {
       const response = await fetch("/translate", {
         method: "POST",
@@ -24,21 +24,28 @@ export default function App() {
         },
         body: JSON.stringify({ text, language })
       })
-      if (!response.ok) {
-        throw new Error("Request failed");
-      }
-      const data = await response.json()
-      const translation = data.translation
-      const htmlTranslation = marked.parse(translation);
-      const cleanTranslation = DOMPurify.sanitize(htmlTranslation);
-      setTranslated(cleanTranslation);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder("utf-8");
+      let translation = "";
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = decoder.decode(value);
+        translation += chunk;
+        const htmlTranslation = marked.parse(translation);
+        const cleanTranslation = DOMPurify.sanitize(htmlTranslation);
+        setShowResult(true);
+        setTranslated(cleanTranslation);
+        await new Promise(resolve => setTimeout(resolve, 15)); // Simulate streaming delay
 
-      setShowResult(true);
+      }
+     
+
     } catch (error) {
       console.error("Translation error:", error);
       alert("Sorry, something went wrong with the translation. Please try again.");
       return;
-    } finally{
+    } finally {
       setLoading(false);
     }
 
@@ -68,7 +75,7 @@ export default function App() {
             <h3>Select language 👇</h3>
 
             <div className="radio-group">
-              {["French", "Spanish", "German","South Korean", "Kiswahili"].map((lang) => (
+              {["French", "Spanish", "German", "South Korean", "Kiswahili"].map((lang) => (
                 <label key={lang}>
                   <input
                     type="radio"
@@ -82,7 +89,7 @@ export default function App() {
               ))}
             </div>
 
-            <button type="submit">{loading? "Translating...": "Translate"}</button>
+            <button type="submit">{loading ? "Translating..." : "Translate"}</button>
           </form>
         </div>
       )}
@@ -96,7 +103,7 @@ export default function App() {
           <div className="output">{text}</div>
 
           <h3>Your translation 👇</h3>
-          <div className="output" dangerouslySetInnerHTML={{ __html: translated }}></div>
+          <div className="output" dangerouslySetInnerHTML={{ __html: translated + (loading ? "▌" : "") }}></div>
 
           <button onClick={handleReset}>Start Over</button>
         </div>
