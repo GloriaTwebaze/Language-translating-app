@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    {
+      "source": "/translate",
+      "destination": "/api/translate"
+    }
+  ]
+}

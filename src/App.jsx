@@ -17,7 +17,7 @@ export default function App() {
     setLoading(true);
 
     try {
-      const response = await fetch("/translate", {
+      const response = await fetch("/api/translate", {
         method: "POST",
         headers: {
           "content-type": "application/json"
